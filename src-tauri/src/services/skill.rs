@@ -795,7 +795,9 @@ impl SkillService {
 
         // 从所有应用目录删除
         for app in AppType::all() {
-            let _ = Self::remove_from_app(&skill.directory, &app);
+            if let Err(e) = Self::remove_from_app(&skill.directory, &app) {
+                log::warn!("Failed to remove skill '{}' from {}: {e}", skill.directory, app.as_str());
+            }
         }
 
         // 从 SSOT 删除
@@ -924,7 +926,9 @@ impl SkillService {
 
             // 扫描仓库中的所有 Skill 目录
             let mut remote_skills: Vec<DiscoverableSkill> = Vec::new();
-            let _ = self.scan_dir_recursive(&temp_dir, &temp_dir, &repo, &mut remote_skills);
+            if let Err(e) = self.scan_dir_recursive(&temp_dir, &temp_dir, &repo, &mut remote_skills) {
+                log::warn!("Failed to scan remote skill directory for {}/{}: {e}", owner, name);
+            }
 
             for skill in group_skills {
                 // 在远程仓库中找到匹配的 Skill 目录
@@ -959,7 +963,9 @@ impl SkillService {
                         if local_dir.exists() {
                             match Self::compute_dir_hash(&local_dir) {
                                 Ok(h) => {
-                                    let _ = db.update_skill_hash(&skill.id, &h, 0);
+                                    if let Err(e) = db.update_skill_hash(&skill.id, &h, 0) {
+                                        log::warn!("Failed to update skill hash for {}: {e}", skill.id);
+                                    }
                                     Some(h)
                                 }
                                 Err(_) => None,

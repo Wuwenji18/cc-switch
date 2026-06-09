@@ -119,12 +119,18 @@ fn import_default_config_internal(state: &AppState, app_type: AppType) -> Result
         {
             match ProviderService::extract_common_config_snippet(state, app_type.clone()) {
                 Ok(snippet) if !snippet.is_empty() && snippet != "{}" => {
-                    let _ = state
+                    if let Err(e) = state
                         .db
-                        .set_config_snippet(app_type.as_str(), Some(snippet));
-                    let _ = state
+                        .set_config_snippet(app_type.as_str(), Some(snippet))
+                    {
+                        log::warn!("Failed to save extracted config snippet for {}: {e}", app_type.as_str());
+                    }
+                    if let Err(e) = state
                         .db
-                        .set_config_snippet_cleared(app_type.as_str(), false);
+                        .set_config_snippet_cleared(app_type.as_str(), false)
+                    {
+                        log::warn!("Failed to update config_snippet_cleared for {}: {e}", app_type.as_str());
+                    }
                 }
                 _ => {}
             }
@@ -599,13 +605,15 @@ pub struct UniversalProviderSyncedEvent {
 }
 
 fn emit_universal_provider_synced(app: &AppHandle, action: &str, id: &str) {
-    let _ = app.emit(
+    if let Err(e) = app.emit(
         "universal-provider-synced",
         UniversalProviderSyncedEvent {
             action: action.to_string(),
             id: id.to_string(),
         },
-    );
+    ) {
+        log::warn!("Failed to emit universal-provider-synced event: {e}");
+    }
 }
 
 #[tauri::command]

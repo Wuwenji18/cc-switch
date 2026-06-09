@@ -26,7 +26,14 @@ export function LogConfigPanel() {
     settingsApi
       .getLogConfig()
       .then(setConfig)
-      .catch((e) => console.error("Failed to load log config:", e))
+      .catch((e) => {
+        console.error("Failed to load log config:", e);
+        toast.error(
+          t("settings.loadFailed", {
+            defaultValue: "Failed to load log config",
+          }),
+        );
+      })
       .finally(() => setIsLoading(false));
   }, []);
 

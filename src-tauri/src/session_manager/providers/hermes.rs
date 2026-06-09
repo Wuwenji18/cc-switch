@@ -257,7 +257,8 @@ pub fn delete_session_sqlite(session_id: &str, source: &str) -> Result<bool, Str
         .map_err(|e| format!("Failed to begin transaction: {e}"))?;
 
     // Delete messages first (child records)
-    let _ = tx.execute("DELETE FROM messages WHERE session_id = ?1", [session_id]);
+    tx.execute("DELETE FROM messages WHERE session_id = ?1", [session_id])
+        .map_err(|e| format!("Failed to delete Hermes messages: {e}"))?;
 
     let deleted = tx
         .execute("DELETE FROM sessions WHERE id = ?1", [session_id])

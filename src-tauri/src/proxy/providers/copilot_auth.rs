@@ -977,7 +977,9 @@ impl CopilotAuthManager {
 
     /// 获取指定账号的 API 端点（缓存命中直接返回，未命中则从 API 惰性拉取）
     pub async fn get_api_endpoint(&self, account_id: &str) -> String {
-        let _ = self.ensure_migration_complete().await;
+        if let Err(e) = self.ensure_migration_complete().await {
+            log::warn!("Copilot auth migration failed (get_api_endpoint): {e}");
+        }
 
         {
             let endpoints = self.api_endpoints.read().await;
@@ -1012,7 +1014,9 @@ impl CopilotAuthManager {
 
     /// 获取默认账号的 API 端点
     pub async fn get_default_api_endpoint(&self) -> String {
-        let _ = self.ensure_migration_complete().await;
+        if let Err(e) = self.ensure_migration_complete().await {
+            log::warn!("Copilot auth migration failed (get_default_api_endpoint): {e}");
+        }
 
         match self.resolve_default_account_id().await {
             Some(id) => self.get_api_endpoint(&id).await,
@@ -1094,7 +1098,9 @@ impl CopilotAuthManager {
     /// 获取认证状态（支持多账号）
     pub async fn get_status(&self) -> CopilotAuthStatus {
         // 确保迁移完成
-        let _ = self.ensure_migration_complete().await;
+        if let Err(e) = self.ensure_migration_complete().await {
+            log::warn!("Copilot auth migration failed (get_status): {e}");
+        }
 
         let accounts = self.accounts.read().await.clone();
         let default_account_id = self.resolve_default_account_id().await;
