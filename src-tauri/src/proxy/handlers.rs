@@ -36,6 +36,7 @@ use axum::{extract::State, http::StatusCode, response::IntoResponse, Json};
 use bytes::Bytes;
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
+use subtle::ConstantTimeEq;
 
 // ============================================================================
 // 健康检查和状态查询（简单端点）
@@ -206,7 +207,11 @@ fn validate_claude_desktop_gateway_auth(
         .or_else(|| value.strip_prefix("bearer "))
         .unwrap_or("")
         .trim();
-    if token != expected {
+    // Use constant-time comparison to prevent timing side-channel attacks
+    // on the gateway authentication token.
+    if token.len() != expected.len()
+        || token.as_bytes().ct_eq(expected.as_bytes()).unwrap_u8() == 0
+    {
         return Err(ProxyError::AuthError(
             "Claude Desktop gateway token 无效".to_string(),
         ));

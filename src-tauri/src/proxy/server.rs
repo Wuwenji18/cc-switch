@@ -95,6 +95,18 @@ impl ProxyServer {
                 .parse()
                 .map_err(|e| ProxyError::BindFailed(format!("无效的地址: {e}")))?;
 
+        // Reject binding to non-loopback addresses. The proxy endpoints have
+        // no authentication — binding to 0.0.0.0 or a LAN address would expose
+        // all stored API keys to the network.
+        if !addr.ip().is_loopback() {
+            return Err(ProxyError::BindFailed(
+                "Refusing to bind to non-loopback address. The proxy has no \
+                 authentication; binding to a network-accessible address would \
+                 expose API keys. Use 127.0.0.1 or ::1."
+                    .to_string(),
+            ));
+        }
+
         // 创建关闭通道
         let (shutdown_tx, shutdown_rx) = oneshot::channel();
 
