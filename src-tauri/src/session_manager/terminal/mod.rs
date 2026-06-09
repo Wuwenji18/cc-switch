@@ -285,12 +285,12 @@ fn launch_custom(
         return Err("Custom terminal command template is empty".to_string());
     }
 
-    let cmd_str = command;
-    let dir_str = cwd.unwrap_or(".");
+    let cmd_str = shell_quote(command);
+    let dir_str = shell_quote(cwd.unwrap_or("."));
 
     let final_cmd_line = template
-        .replace("{command}", cmd_str)
-        .replace("{cwd}", dir_str);
+        .replace("{command}", &cmd_str)
+        .replace("{cwd}", &dir_str);
 
     // Execute via sh -c
     let status = Command::new("sh")
@@ -318,6 +318,14 @@ fn build_shell_command(command: &str, cwd: Option<&str>) -> String {
 fn shell_escape(value: &str) -> String {
     let escaped = value.replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{escaped}\"")
+}
+
+/// Single-quote a string for safe interpolation into shell commands.
+/// Wraps in single quotes and escapes embedded single quotes using the
+/// standard `'\''` idiom. This prevents shell metacharacter injection.
+fn shell_quote(value: &str) -> String {
+    let escaped = value.replace('\'', "'\\''");
+    format!("'{escaped}'")
 }
 
 fn escape_osascript(value: &str) -> String {
@@ -378,5 +386,35 @@ mod tests {
 
         // Verify shell_escape works correctly for paths with spaces
         assert_eq!(shell_escape(cwd), "\"/tmp/project dir\"");
+    }
+
+    #[test]
+    fn shell_quote_escapes_single_quotes_and_metacharacters() {
+        assert_eq!(shell_quote("simple"), "'simple'");
+        assert_eq!(shell_quote("has space"), "'has space'");
+        assert_eq!(shell_quote("it's"), "'it'\\''s'");
+        assert_eq!(
+            shell_quote("cmd; rm -rf /"),
+            "'cmd; rm -rf /'",
+            "Shell metacharacters are neutralized inside single quotes"
+        );
+        assert_eq!(
+            shell_quote("$(whoami)"),
+            "'$(whoami)'",
+            "Command substitution is neutralized inside single quotes"
+        );
+    }
+
+    #[test]
+    fn launch_custom_quotes_command_and_cwd() {
+        // Verify that shell_quote is applied (we can't run sh -c in unit tests
+        // but we can verify the interpolation logic through the helper)
+        let cmd = "claude --resume abc; rm -rf /";
+        let quoted = shell_quote(cmd);
+        assert_eq!(quoted, "'claude --resume abc; rm -rf /'");
+
+        let cwd = "/tmp/evil$(whoami)";
+        let quoted_cwd = shell_quote(cwd);
+        assert_eq!(quoted_cwd, "'/tmp/evil$(whoami)'");
     }
 }
