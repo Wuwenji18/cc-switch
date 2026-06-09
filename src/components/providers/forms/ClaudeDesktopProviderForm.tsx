@@ -52,11 +52,7 @@ import {
   claudeDesktopProviderPresets,
   type ClaudeDesktopProviderPreset,
 } from "@/config/claudeDesktopProviderPresets";
-import {
-  fetchModelsForConfig,
-  showFetchModelsError,
-  type FetchedModel,
-} from "@/lib/api/model-fetch";
+import { useFetchModels } from "./hooks/useFetchModels";
 import {
   providersApi,
   type ClaudeDesktopDefaultRoute,
@@ -207,8 +203,10 @@ export function ClaudeDesktopProviderForm({
   const didSeedDefaultRoutes = useRef(
     Object.keys(initialData?.meta?.claudeDesktopModelRoutes ?? {}).length > 0,
   );
-  const [fetchedModels, setFetchedModels] = useState<FetchedModel[]>([]);
-  const [isFetchingModels, setIsFetchingModels] = useState(false);
+  const { fetchedModels, isFetchingModels, handleFetchModels } = useFetchModels({
+    baseUrl,
+    apiKey,
+  });
   const [directModelsExpanded, setDirectModelsExpanded] = useState(
     initialMode === "direct" &&
       Object.keys(initialData?.meta?.claudeDesktopModelRoutes ?? {}).length > 0,
@@ -385,34 +383,7 @@ export function ClaudeDesktopProviderForm({
     setRoutes(defaultProxyRouteRows);
   }, [defaultProxyRouteRows, mode, routes.length]);
 
-  const handleFetchModels = async () => {
-    if (!baseUrl.trim() || !apiKey.trim()) {
-      showFetchModelsError(null, t, {
-        hasBaseUrl: Boolean(baseUrl.trim()),
-        hasApiKey: Boolean(apiKey.trim()),
-      });
-      return;
-    }
 
-    setIsFetchingModels(true);
-    try {
-      const models = await fetchModelsForConfig(baseUrl.trim(), apiKey.trim());
-      setFetchedModels(models);
-      toast.success(
-        t("providerForm.fetchModelsSuccess", {
-          count: models.length,
-          defaultValue: `已获取 ${models.length} 个模型`,
-        }),
-      );
-    } catch (error) {
-      showFetchModelsError(error, t, {
-        hasBaseUrl: Boolean(baseUrl.trim()),
-        hasApiKey: Boolean(apiKey.trim()),
-      });
-    } finally {
-      setIsFetchingModels(false);
-    }
-  };
 
   const handleSubmit = async (values: ProviderFormData) => {
     if (!values.name.trim()) {

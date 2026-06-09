@@ -1,21 +1,10 @@
-import type { ProviderCategory, OpenCodeProviderConfig } from "../types";
-import type { PresetTheme, TemplateValueConfig } from "./claudeProviderPresets";
+import type { OpenCodeProviderConfig, ProviderCategory } from "../types";
+import type { BaseProviderPreset } from "./basePresetTypes";
 
-export interface OpenCodeProviderPreset {
-  name: string;
-  nameKey?: string; // i18n key for localized display name
-  websiteUrl: string;
-  apiKeyUrl?: string;
+export type { PresetTheme, TemplateValueConfig } from "./basePresetTypes";
+
+export interface OpenCodeProviderPreset extends BaseProviderPreset {
   settingsConfig: OpenCodeProviderConfig;
-  isOfficial?: boolean;
-  isPartner?: boolean;
-  partnerPromotionKey?: string;
-  category?: ProviderCategory;
-  templateValues?: Record<string, TemplateValueConfig>;
-  theme?: PresetTheme;
-  icon?: string;
-  iconColor?: string;
-  isCustomTemplate?: boolean;
 }
 
 export const opencodeNpmPackages = [

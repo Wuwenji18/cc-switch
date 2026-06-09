@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { useState, useRef, useCallback } from "react";
+import { useCallback } from "react";
 import { FormLabel } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { toast } from "sonner";
 import {
   Download,
   Plus,
@@ -35,11 +34,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ApiKeySection } from "./shared";
-import {
-  fetchModelsForConfig,
-  showFetchModelsError,
-  type FetchedModel,
-} from "@/lib/api/model-fetch";
+import { useFetchModels } from "./hooks/useFetchModels";
+import { useModelListManager } from "./hooks/useModelListManager";
+import type { FetchedModel } from "@/lib/api/model-fetch";
 import { openclawApiProtocols } from "@/config/openclawProviderPresets";
 import type { ProviderCategory, OpenClawModel } from "@/types";
 
@@ -88,100 +85,32 @@ export function OpenClawFormFields({
   onUserAgentChange,
 }: OpenClawFormFieldsProps) {
   const { t } = useTranslation();
-  const [expandedModels, setExpandedModels] = useState<Record<number, boolean>>(
-    {},
+
+  const { fetchedModels, isFetchingModels, handleFetchModels } = useFetchModels({
+    baseUrl,
+    apiKey,
+  });
+
+  const createEmptyModel = useCallback(
+    (): OpenClawModel => ({
+      id: "",
+      name: "",
+      contextWindow: undefined,
+      maxTokens: undefined,
+      cost: undefined,
+      input: ["text"],
+    }),
+    [],
   );
-  const [fetchedModels, setFetchedModels] = useState<FetchedModel[]>([]);
-  const [isFetchingModels, setIsFetchingModels] = useState(false);
 
-  // Stable key tracking for models list
-  const modelKeysRef = useRef<string[]>([]);
-  const getModelKeys = useCallback(() => {
-    // Grow keys array if models were added externally
-    while (modelKeysRef.current.length < models.length) {
-      modelKeysRef.current.push(crypto.randomUUID());
-    }
-    // Shrink if models were removed externally
-    if (modelKeysRef.current.length > models.length) {
-      modelKeysRef.current.length = models.length;
-    }
-    return modelKeysRef.current;
-  }, [models.length]);
-  const modelKeys = getModelKeys();
-
-  // Toggle advanced section for a model
-  const toggleModelAdvanced = (index: number) => {
-    setExpandedModels((prev) => ({ ...prev, [index]: !prev[index] }));
-  };
-
-  // Add a new model entry
-  const handleAddModel = () => {
-    modelKeysRef.current.push(crypto.randomUUID());
-    onModelsChange([
-      ...models,
-      {
-        id: "",
-        name: "",
-        contextWindow: undefined,
-        maxTokens: undefined,
-        cost: undefined,
-        input: ["text"],
-      },
-    ]);
-  };
-
-  // Fetch models from API
-  const handleFetchModels = useCallback(() => {
-    if (!baseUrl || !apiKey) {
-      showFetchModelsError(null, t, {
-        hasApiKey: !!apiKey,
-        hasBaseUrl: !!baseUrl,
-      });
-      return;
-    }
-    setIsFetchingModels(true);
-    fetchModelsForConfig(baseUrl, apiKey)
-      .then((models) => {
-        setFetchedModels(models);
-        if (models.length === 0) {
-          toast.info(t("providerForm.fetchModelsEmpty"));
-        } else {
-          toast.success(
-            t("providerForm.fetchModelsSuccess", { count: models.length }),
-          );
-        }
-      })
-      .catch((err) => {
-        console.warn("[ModelFetch] Failed:", err);
-        showFetchModelsError(err, t);
-      })
-      .finally(() => setIsFetchingModels(false));
-  }, [baseUrl, apiKey, t]);
-
-  // Remove a model entry
-  const handleRemoveModel = (index: number) => {
-    modelKeysRef.current.splice(index, 1);
-    const newModels = [...models];
-    newModels.splice(index, 1);
-    onModelsChange(newModels);
-    // Clean up expanded state
-    setExpandedModels((prev) => {
-      const updated = { ...prev };
-      delete updated[index];
-      return updated;
-    });
-  };
-
-  // Update model field
-  const handleModelChange = (
-    index: number,
-    field: keyof OpenClawModel,
-    value: unknown,
-  ) => {
-    const newModels = [...models];
-    newModels[index] = { ...newModels[index], [field]: value };
-    onModelsChange(newModels);
-  };
+  const {
+    modelKeys,
+    expandedModels,
+    handleAddModel,
+    handleRemoveModel,
+    handleModelChange,
+    toggleModelAdvanced,
+  } = useModelListManager<OpenClawModel>(models, onModelsChange, createEmptyModel);
 
   // Update model cost
   const handleCostChange = (

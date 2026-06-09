@@ -1,34 +1,16 @@
-import type { ProviderCategory } from "@/types";
+import type { BaseProviderPreset, PresetTheme } from "./basePresetTypes";
 
 /**
- * Gemini 预设供应商的视觉主题配置
+ * @deprecated Use `PresetTheme` from `basePresetTypes` instead.
  */
-export interface GeminiPresetTheme {
-  /** 图标类型：'gemini' | 'generic' */
-  icon?: "gemini" | "generic";
-  /** 背景色（选中状态），支持 hex 颜色 */
-  backgroundColor?: string;
-  /** 文字色（选中状态），支持 hex 颜色 */
-  textColor?: string;
-}
+export type GeminiPresetTheme = PresetTheme;
 
-export interface GeminiProviderPreset {
-  name: string;
-  nameKey?: string; // i18n key for localized display name
-  websiteUrl: string;
-  apiKeyUrl?: string;
+export interface GeminiProviderPreset extends BaseProviderPreset {
   settingsConfig: object;
   baseURL?: string;
   model?: string;
   description?: string;
-  category?: ProviderCategory;
-  isPartner?: boolean;
-  partnerPromotionKey?: string;
   endpointCandidates?: string[];
-  theme?: GeminiPresetTheme;
-  // 图标配置
-  icon?: string; // 图标名称
-  iconColor?: string; // 图标颜色
 }
 
 export const geminiProviderPresets: GeminiProviderPreset[] = [
