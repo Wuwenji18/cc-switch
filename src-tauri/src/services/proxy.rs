@@ -232,8 +232,12 @@ impl ProxyService {
             log::error!("接管 Live 配置失败，尝试恢复原始配置: {e}");
             match self.restore_live_configs().await {
                 Ok(()) => {
-                    let _ = self.db.set_live_takeover_active(false).await;
-                    let _ = self.db.delete_all_live_backups().await;
+                    if let Err(e) = self.db.set_live_takeover_active(false).await {
+                        log::warn!("清除接管标志失败（恢复后）: {e}");
+                    }
+                    if let Err(e) = self.db.delete_all_live_backups().await {
+                        log::warn!("清理 Live 备份失败（恢复后）: {e}");
+                    }
                 }
                 Err(restore_err) => {
                     log::error!("恢复原始配置失败，将保留备份以便下次启动恢复: {restore_err}");
@@ -250,8 +254,12 @@ impl ProxyService {
                 log::error!("代理启动失败，尝试恢复原始配置: {e}");
                 match self.restore_live_configs().await {
                     Ok(()) => {
-                        let _ = self.db.set_live_takeover_active(false).await;
-                        let _ = self.db.delete_all_live_backups().await;
+                        if let Err(e) = self.db.set_live_takeover_active(false).await {
+                            log::warn!("清除接管标志失败（启动失败恢复后）: {e}");
+                        }
+                        if let Err(e) = self.db.delete_all_live_backups().await {
+                            log::warn!("清理 Live 备份失败（启动失败恢复后）: {e}");
+                        }
                     }
                     Err(restore_err) => {
                         log::error!("恢复原始配置失败，将保留备份以便下次启动恢复: {restore_err}");
@@ -341,7 +349,9 @@ impl ProxyService {
 
             // 4) 同步 Live Token 到数据库（仅当前 app）
             if let Err(e) = self.sync_live_to_provider(&app).await {
-                let _ = self.db.delete_live_backup(app_type_str).await;
+                if let Err(cleanup_err) = self.db.delete_live_backup(app_type_str).await {
+                    log::warn!("{app_type_str} 同步失败后清理备份也失败: {cleanup_err}");
+                }
                 return Err(e);
             }
 
@@ -350,8 +360,9 @@ impl ProxyService {
                 log::error!("{app_type_str} 接管 Live 配置失败，尝试恢复: {e}");
                 match self.restore_live_config_for_app(&app).await {
                     Ok(()) => {
-                        // 恢复成功才清理备份，避免失败场景下丢失唯一可回滚来源
-                        let _ = self.db.delete_live_backup(app_type_str).await;
+                        if let Err(cleanup_err) = self.db.delete_live_backup(app_type_str).await {
+                            log::warn!("{app_type_str} 恢复成功后清理备份失败: {cleanup_err}");
+                        }
                     }
                     Err(restore_err) => {
                         log::error!(
@@ -375,7 +386,9 @@ impl ProxyService {
                 .map_err(|e| format!("设置 {app_type_str} enabled 状态失败: {e}"))?;
 
             // 7) 兼容旧逻辑：写入 any-of 标志（失败不影响功能）
-            let _ = self.db.set_live_takeover_active(true).await;
+            if let Err(e) = self.db.set_live_takeover_active(true).await {
+                log::warn!("设置全局接管标志失败（不影响功能）: {e}");
+            }
 
             // 8) Warn if the current provider is official (risk of account ban via proxy)
             if let Ok(Some(current_id)) =
@@ -384,13 +397,15 @@ impl ProxyService {
                 if let Ok(Some(provider)) = self.db.get_provider_by_id(&current_id, app_type_str) {
                     if provider.category.as_deref() == Some("official") {
                         if let Some(handle) = self.app_handle.read().await.as_ref() {
-                            let _ = handle.emit(
+                            if let Err(e) = handle.emit(
                                 "proxy-official-warning",
                                 serde_json::json!({
                                     "appType": app_type_str,
                                     "providerName": provider.name,
                                 }),
-                            );
+                            ) {
+                                log::warn!("发送官方代理警告事件失败: {e}");
+                            }
                         }
                     }
                 }
@@ -446,11 +461,14 @@ impl ProxyService {
             .map_err(|e| format!("检查接管状态失败: {e}"))?;
 
         if !any_enabled {
-            let _ = self.db.set_live_takeover_active(false).await;
+            if let Err(e) = self.db.set_live_takeover_active(false).await {
+                log::warn!("清除全局接管标志失败: {e}");
+            }
 
             if self.is_running().await {
-                // 此时没有任何 app 处于接管状态，停止服务即可
-                let _ = self.stop().await;
+                if let Err(e) = self.stop().await {
+                    log::warn!("停止代理服务失败（无接管应用）: {e}");
+                }
             }
         }
 
@@ -796,9 +814,16 @@ impl ProxyService {
 
         // 3. 更新 proxy_config 表中的 live_takeover_active 标志（兼容旧版）
         //    注意：保留 proxy_config.enabled 状态，下次启动时自动恢复
-        if let Ok(mut config) = self.db.get_proxy_config().await {
-            config.live_takeover_active = false;
-            let _ = self.db.update_proxy_config(config).await;
+        match self.db.get_proxy_config().await {
+            Ok(mut config) => {
+                config.live_takeover_active = false;
+                if let Err(e) = self.db.update_proxy_config(config).await {
+                    log::warn!("更新代理配置失败（live_takeover_active）: {e}");
+                }
+            }
+            Err(e) => {
+                log::warn!("读取代理配置失败: {e}");
+            }
         }
 
         // 4. 删除备份（Live 配置已恢复，备份不再需要）
@@ -1014,7 +1039,9 @@ impl ProxyService {
             AppType::Claude => {
                 if let Ok(mut live_config) = self.read_claude_live() {
                     Self::apply_claude_takeover_fields(&mut live_config, &proxy_url);
-                    let _ = self.write_claude_live(&live_config);
+                    if let Err(e) = self.write_claude_live(&live_config) {
+                        log::warn!("Claude Live 配置写入失败（尽力而为）: {e}");
+                    }
                 }
             }
             AppType::Codex => {
@@ -1032,7 +1059,9 @@ impl ProxyService {
                         Self::update_toml_base_url(config_str, &proxy_codex_base_url);
                     live_config["config"] = json!(updated_config);
 
-                    let _ = self.write_codex_live(&live_config);
+                    if let Err(e) = self.write_codex_live(&live_config) {
+                        log::warn!("Codex Live 配置写入失败（尽力而为）: {e}");
+                    }
                 }
             }
             AppType::Gemini => {
@@ -1047,7 +1076,9 @@ impl ProxyService {
                         });
                     }
 
-                    let _ = self.write_gemini_live(&live_config);
+                    if let Err(e) = self.write_gemini_live(&live_config) {
+                        log::warn!("Gemini Live 配置写入失败（尽力而为）: {e}");
+                    }
                 }
             }
             _ => {}

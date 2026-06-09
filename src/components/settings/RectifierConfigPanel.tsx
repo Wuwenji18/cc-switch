@@ -28,12 +28,26 @@ export function RectifierConfigPanel() {
     settingsApi
       .getRectifierConfig()
       .then(setConfig)
-      .catch((e) => console.error("Failed to load rectifier config:", e))
+      .catch((e) => {
+        console.error("Failed to load rectifier config:", e);
+        toast.error(
+          t("settings.loadFailed", {
+            defaultValue: "Failed to load rectifier config",
+          }),
+        );
+      })
       .finally(() => setIsLoading(false));
     settingsApi
       .getOptimizerConfig()
       .then(setOptimizerConfig)
-      .catch((e) => console.error("Failed to load optimizer config:", e));
+      .catch((e) => {
+        console.error("Failed to load optimizer config:", e);
+        toast.error(
+          t("settings.loadFailed", {
+            defaultValue: "Failed to load optimizer config",
+          }),
+        );
+      });
   }, []);
 
   const handleChange = async (updates: Partial<RectifierConfig>) => {

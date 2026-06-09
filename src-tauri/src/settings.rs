@@ -680,7 +680,9 @@ pub fn get_effective_current_provider(
             local_id,
             app_type.as_str()
         );
-        let _ = set_current_provider(app_type, None);
+        if let Err(e) = set_current_provider(app_type, None) {
+            log::warn!("Failed to clear stale provider from settings: {e}");
+        }
     }
 
     // Fallback 到数据库的 is_current

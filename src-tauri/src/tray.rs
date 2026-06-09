@@ -395,10 +395,15 @@ fn handle_auto_click(app: &tauri::AppHandle, app_type: &AppType) -> Result<(), A
         }
 
         // 4) 更新托盘菜单
-        if let Ok(new_menu) = create_tray_menu(app, app_state.inner()) {
-            if let Some(tray) = app.tray_by_id(TRAY_ID) {
-                let _ = tray.set_menu(Some(new_menu));
+        match create_tray_menu(app, app_state.inner()) {
+            Ok(new_menu) => {
+                if let Some(tray) = app.tray_by_id(TRAY_ID) {
+                    if let Err(e) = tray.set_menu(Some(new_menu)) {
+                        log::warn!("Failed to set tray menu: {e}");
+                    }
+                }
             }
+            Err(e) => log::warn!("Failed to create tray menu: {e}"),
         }
 
         // 5) 发射事件到前端
@@ -439,10 +444,15 @@ fn handle_provider_click(
         crate::services::ProviderService::switch(app_state.inner(), app_type.clone(), provider_id)?;
 
         // 更新托盘菜单
-        if let Ok(new_menu) = create_tray_menu(app, app_state.inner()) {
-            if let Some(tray) = app.tray_by_id(TRAY_ID) {
-                let _ = tray.set_menu(Some(new_menu));
+        match create_tray_menu(app, app_state.inner()) {
+            Ok(new_menu) => {
+                if let Some(tray) = app.tray_by_id(TRAY_ID) {
+                    if let Err(e) = tray.set_menu(Some(new_menu)) {
+                        log::warn!("Failed to set tray menu: {e}");
+                    }
+                }
             }
+            Err(e) => log::warn!("Failed to create tray menu: {e}"),
         }
 
         // 发射事件到前端

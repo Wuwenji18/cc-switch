@@ -157,13 +157,22 @@ pub async fn set_auto_failover_enabled(
             "providerId": p1_provider_id,
             "source": "failoverEnabled"
         });
-        let _ = app.emit("provider-switched", event_data);
+        if let Err(e) = app.emit("provider-switched", event_data) {
+            log::warn!("Failed to emit provider-switched event: {e}");
+        }
     }
 
     // 刷新托盘菜单，确保状态同步
-    if let Ok(new_menu) = crate::tray::create_tray_menu(&app, &state) {
-        if let Some(tray) = app.tray_by_id(crate::tray::TRAY_ID) {
-            let _ = tray.set_menu(Some(new_menu));
+    match crate::tray::create_tray_menu(&app, &state) {
+        Ok(new_menu) => {
+            if let Some(tray) = app.tray_by_id(crate::tray::TRAY_ID) {
+                if let Err(e) = tray.set_menu(Some(new_menu)) {
+                    log::warn!("Failed to set tray menu: {e}");
+                }
+            }
+        }
+        Err(e) => {
+            log::warn!("Failed to create tray menu: {e}");
         }
     }
 

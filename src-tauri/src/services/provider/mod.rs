@@ -1476,7 +1476,9 @@ impl ProviderService {
                     .db
                     .set_omo_provider_current(app_type.as_str(), id, enable.category)?;
                 crate::services::OmoService::write_config_to_file(state, enable)?;
-                let _ = crate::services::OmoService::delete_config_file(disable);
+                if let Err(e) = crate::services::OmoService::delete_config_file(disable) {
+                    log::warn!("Failed to delete disabled Omo config file: {e}");
+                }
                 return Ok(SwitchResult::default());
             }
         }
@@ -2472,15 +2474,21 @@ impl ProviderService {
         if let Some(p) = provider {
             if p.apps.claude {
                 let claude_id = format!("universal-claude-{id}");
-                let _ = state.db.delete_provider("claude", &claude_id);
+                if let Err(e) = state.db.delete_provider("claude", &claude_id) {
+                    log::warn!("Failed to delete child Claude provider {claude_id}: {e}");
+                }
             }
             if p.apps.codex {
                 let codex_id = format!("universal-codex-{id}");
-                let _ = state.db.delete_provider("codex", &codex_id);
+                if let Err(e) = state.db.delete_provider("codex", &codex_id) {
+                    log::warn!("Failed to delete child Codex provider {codex_id}: {e}");
+                }
             }
             if p.apps.gemini {
                 let gemini_id = format!("universal-gemini-{id}");
-                let _ = state.db.delete_provider("gemini", &gemini_id);
+                if let Err(e) = state.db.delete_provider("gemini", &gemini_id) {
+                    log::warn!("Failed to delete child Gemini provider {gemini_id}: {e}");
+                }
             }
         }
 
@@ -2506,7 +2514,9 @@ impl ProviderService {
         } else {
             // 如果禁用了 Claude，删除对应的子供应商
             let claude_id = format!("universal-claude-{id}");
-            let _ = state.db.delete_provider("claude", &claude_id);
+            if let Err(e) = state.db.delete_provider("claude", &claude_id) {
+                log::warn!("Failed to delete disabled child Claude provider {claude_id}: {e}");
+            }
         }
 
         // 同步到 Codex
@@ -2520,7 +2530,9 @@ impl ProviderService {
             state.db.save_provider("codex", &codex_provider)?;
         } else {
             let codex_id = format!("universal-codex-{id}");
-            let _ = state.db.delete_provider("codex", &codex_id);
+            if let Err(e) = state.db.delete_provider("codex", &codex_id) {
+                log::warn!("Failed to delete disabled child Codex provider {codex_id}: {e}");
+            }
         }
 
         // 同步到 Gemini
@@ -2534,7 +2546,9 @@ impl ProviderService {
             state.db.save_provider("gemini", &gemini_provider)?;
         } else {
             let gemini_id = format!("universal-gemini-{id}");
-            let _ = state.db.delete_provider("gemini", &gemini_id);
+            if let Err(e) = state.db.delete_provider("gemini", &gemini_id) {
+                log::warn!("Failed to delete disabled child Gemini provider {gemini_id}: {e}");
+            }
         }
 
         Ok(true)

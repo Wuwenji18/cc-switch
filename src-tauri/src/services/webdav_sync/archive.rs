@@ -142,20 +142,28 @@ pub(super) fn restore_skills_zip(raw: &[u8]) -> Result<(), AppError> {
 
     if ssot.exists() {
         if bak.exists() {
-            let _ = fs::remove_dir_all(&bak);
+            if let Err(e) = fs::remove_dir_all(&bak) {
+                log::warn!("Failed to remove old backup dir before rename: {e}");
+            }
         }
         fs::rename(&ssot, &bak).map_err(|e| AppError::io(&ssot, e))?;
     }
 
     if let Err(e) = copy_dir_recursive(&extracted, &ssot) {
         if bak.exists() {
-            let _ = fs::remove_dir_all(&ssot);
-            let _ = fs::rename(&bak, &ssot);
+            if let Err(rm_err) = fs::remove_dir_all(&ssot) {
+                log::warn!("Failed to remove partial ssot during rollback: {rm_err}");
+            }
+            if let Err(mv_err) = fs::rename(&bak, &ssot) {
+                log::warn!("Failed to restore ssot backup during rollback: {mv_err}");
+            }
         }
         return Err(e);
     }
 
-    let _ = fs::remove_dir_all(&bak);
+    if let Err(e) = fs::remove_dir_all(&bak) {
+        log::warn!("Failed to remove backup dir after successful restore: {e}");
+    }
     Ok(())
 }
 

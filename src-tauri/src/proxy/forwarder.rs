@@ -273,7 +273,9 @@ impl RequestForwarder {
                             let at = app_type_str.to_string();
 
                             tokio::spawn(async move {
-                                let _ = fm.try_switch(ah.as_ref(), &at, &pid, &pname).await;
+                                if let Err(e) = fm.try_switch(ah.as_ref(), &at, &pid, &pname).await {
+                                    log::warn!("Failover switch failed for {pname} ({pid}): {e}");
+                                }
                             });
                         }
                         // 重新计算成功率
@@ -402,9 +404,12 @@ impl RequestForwarder {
                                                 let at = app_type_str.to_string();
 
                                                 tokio::spawn(async move {
-                                                    let _ = fm
+                                                    if let Err(e) = fm
                                                         .try_switch(ah.as_ref(), &at, &pid, &pname)
-                                                        .await;
+                                                        .await
+                                                    {
+                                                        log::warn!("Failover switch failed for {pname} ({pid}): {e}");
+                                                    }
                                                 });
                                             }
                                             if status.total_requests > 0 {
@@ -439,7 +444,7 @@ impl RequestForwarder {
 
                                         if is_provider_error {
                                             // Provider 问题：记录失败到熔断器
-                                            let _ = self
+                                            if let Err(e) = self
                                                 .router
                                                 .record_result(
                                                     &provider.id,
@@ -448,7 +453,10 @@ impl RequestForwarder {
                                                     false,
                                                     Some(retry_err.to_string()),
                                                 )
-                                                .await;
+                                                .await
+                                            {
+                                                log::warn!("Failed to record circuit breaker result for {}: {e}", provider.id);
+                                            }
                                         } else {
                                             // 客户端问题：仅释放 permit，不记录熔断器
                                             self.router
@@ -592,9 +600,12 @@ impl RequestForwarder {
                                             let pname = provider.name.clone();
                                             let at = app_type_str.to_string();
                                             tokio::spawn(async move {
-                                                let _ = fm
+                                                if let Err(e) = fm
                                                     .try_switch(ah.as_ref(), &at, &pid, &pname)
-                                                    .await;
+                                                    .await
+                                                {
+                                                    log::warn!("Failover switch failed for {pname} ({pid}): {e}");
+                                                }
                                             });
                                         }
                                         if status.total_requests > 0 {
@@ -624,7 +635,7 @@ impl RequestForwarder {
                                     };
 
                                     if is_provider_error {
-                                        let _ = self
+                                        if let Err(e) = self
                                             .router
                                             .record_result(
                                                 &provider.id,
@@ -633,7 +644,10 @@ impl RequestForwarder {
                                                 false,
                                                 Some(retry_err.to_string()),
                                             )
-                                            .await;
+                                            .await
+                                        {
+                                            log::warn!("Failed to record circuit breaker result for {}: {e}", provider.id);
+                                        }
                                     } else {
                                         self.router
                                             .release_permit_neutral(
@@ -684,7 +698,7 @@ impl RequestForwarder {
                     }
 
                     // 失败：记录失败并更新熔断器
-                    let _ = self
+                    if let Err(cb_err) = self
                         .router
                         .record_result(
                             &provider.id,
@@ -693,7 +707,10 @@ impl RequestForwarder {
                             false,
                             Some(e.to_string()),
                         )
-                        .await;
+                        .await
+                    {
+                        log::warn!("Failed to record circuit breaker failure for {}: {cb_err}", provider.id);
+                    }
 
                     // 分类错误
                     let category = self.categorize_proxy_error(&e);

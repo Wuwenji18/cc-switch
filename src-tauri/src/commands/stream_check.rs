@@ -45,11 +45,13 @@ pub async fn stream_check_provider(
     )
     .await?;
 
-    // 记录日志
-    let _ =
+    if let Err(e) =
         state
             .db
-            .save_stream_check_log(&provider_id, &provider.name, app_type.as_str(), &result);
+            .save_stream_check_log(&provider_id, &provider.name, app_type.as_str(), &result)
+    {
+        log::warn!("Failed to save stream check log for {provider_id}: {e}");
+    }
 
     Ok(result)
 }
@@ -137,9 +139,12 @@ pub async fn stream_check_all_providers(
             }
         });
 
-        let _ = state
+        if let Err(e) = state
             .db
-            .save_stream_check_log(&id, &provider.name, app_type.as_str(), &result);
+            .save_stream_check_log(&id, &provider.name, app_type.as_str(), &result)
+        {
+            log::warn!("Failed to save stream check log for {id}: {e}");
+        }
 
         results.push((id, result));
     }
