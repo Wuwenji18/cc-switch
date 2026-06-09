@@ -20,3 +20,5 @@ export { useOpenclawFormState } from "./useOpenclawFormState";
 export { useHermesFormState } from "./useHermesFormState";
 export { useCopilotAuth } from "./useCopilotAuth";
 export { useCodexOauth } from "./useCodexOauth";
+export { useFetchModels } from "./useFetchModels";
+export { useModelListManager } from "./useModelListManager";

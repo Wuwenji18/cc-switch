@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,11 +40,7 @@ import {
   copilotGetModelsForAccount,
 } from "@/lib/api/copilot";
 import type { CopilotModel } from "@/lib/api/copilot";
-import {
-  fetchModelsForConfig,
-  showFetchModelsError,
-  type FetchedModel,
-} from "@/lib/api/model-fetch";
+import { useFetchModels } from "./hooks/useFetchModels";
 import type {
   ProviderCategory,
   ClaudeApiFormat,
@@ -205,44 +201,22 @@ export function ClaudeFormFields({
   const [copilotModels, setCopilotModels] = useState<CopilotModel[]>([]);
   const [modelsLoading, setModelsLoading] = useState(false);
 
-  // 通用模型获取（非 Copilot 供应商）
-  const [fetchedModels, setFetchedModels] = useState<FetchedModel[]>([]);
-  const [isFetchingModels, setIsFetchingModels] = useState(false);
-
-  const handleFetchModels = useCallback(() => {
-    if (!baseUrl || !apiKey) {
-      showFetchModelsError(null, t, {
-        hasApiKey: !!apiKey,
-        hasBaseUrl: !!baseUrl,
-      });
-      return;
-    }
-    // 当 baseURL 仍是某预设的默认值时，优先使用预设上的 modelsUrl 覆写
-    // 避免多走一次失败的候选请求（如 DeepSeek 把 /models 挂在根，而不是 /anthropic 子路径下）
+  // Derive modelsUrl from matching preset when baseURL matches a known preset
+  const matchedModelsUrl = useMemo(() => {
     const matchedPreset = providerPresets.find((p) => {
       const env = (p.settingsConfig as { env?: Record<string, string> })?.env;
       return env?.ANTHROPIC_BASE_URL === baseUrl;
     });
-    const modelsUrl = matchedPreset?.modelsUrl;
+    return matchedPreset?.modelsUrl;
+  }, [baseUrl]);
 
-    setIsFetchingModels(true);
-    fetchModelsForConfig(baseUrl, apiKey, isFullUrl, modelsUrl)
-      .then((models) => {
-        setFetchedModels(models);
-        if (models.length === 0) {
-          toast.info(t("providerForm.fetchModelsEmpty"));
-        } else {
-          toast.success(
-            t("providerForm.fetchModelsSuccess", { count: models.length }),
-          );
-        }
-      })
-      .catch((err) => {
-        console.warn("[ModelFetch] Failed:", err);
-        showFetchModelsError(err, t);
-      })
-      .finally(() => setIsFetchingModels(false));
-  }, [baseUrl, apiKey, isFullUrl, t]);
+  // 通用模型获取（非 Copilot 供应商）
+  const { fetchedModels, isFetchingModels, handleFetchModels } = useFetchModels({
+    baseUrl,
+    apiKey,
+    isFullUrl,
+    modelsUrl: matchedModelsUrl,
+  });
 
   // 当 Copilot 预设且已认证时，加载可用模型
   useEffect(() => {

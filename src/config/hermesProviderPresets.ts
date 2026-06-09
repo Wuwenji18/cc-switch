@@ -2,8 +2,9 @@
  * Hermes Agent provider presets configuration
  * Hermes uses custom_providers array in config.yaml
  */
-import type { ProviderCategory } from "../types";
-import type { PresetTheme, TemplateValueConfig } from "./claudeProviderPresets";
+import type { BaseProviderPreset } from "./basePresetTypes";
+
+export type { PresetTheme, TemplateValueConfig } from "./basePresetTypes";
 
 /**
  * Marker field and source values that `hermes_config.rs::get_providers`
@@ -96,21 +97,8 @@ export const hermesApiModes: Array<{
   },
 ];
 
-export interface HermesProviderPreset {
-  name: string;
-  nameKey?: string;
-  websiteUrl: string;
-  apiKeyUrl?: string;
+export interface HermesProviderPreset extends BaseProviderPreset {
   settingsConfig: HermesProviderSettingsConfig;
-  isOfficial?: boolean;
-  isPartner?: boolean;
-  partnerPromotionKey?: string;
-  category?: ProviderCategory;
-  templateValues?: Record<string, TemplateValueConfig>;
-  theme?: PresetTheme;
-  icon?: string;
-  iconColor?: string;
-  isCustomTemplate?: boolean;
   /** Optional top-level `model:` defaults written on switch. */
   suggestedDefaults?: HermesSuggestedDefaults;
 }

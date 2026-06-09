@@ -1,7 +1,6 @@
 import { useTranslation } from "react-i18next";
 import {
   useState,
-  useRef,
   useCallback,
   useMemo,
   useEffect,
@@ -22,7 +21,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
-import { toast } from "sonner";
 import {
   Download,
   Plus,
@@ -40,11 +38,9 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ApiKeySection } from "./shared";
-import {
-  fetchModelsForConfig,
-  showFetchModelsError,
-  type FetchedModel,
-} from "@/lib/api/model-fetch";
+import { useFetchModels } from "./hooks/useFetchModels";
+import { useModelListManager } from "./hooks/useModelListManager";
+import type { FetchedModel } from "@/lib/api/model-fetch";
 import {
   hermesApiModes,
   type HermesApiMode,
@@ -157,11 +153,6 @@ export function HermesFormFields({
   onRateLimitDelayChange,
 }: HermesFormFieldsProps) {
   const { t } = useTranslation();
-  const [expandedModels, setExpandedModels] = useState<Record<number, boolean>>(
-    {},
-  );
-  const [fetchedModels, setFetchedModels] = useState<FetchedModel[]>([]);
-  const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [baseUrlTouched, setBaseUrlTouched] = useState(false);
   const [providerAdvancedOpen, setProviderAdvancedOpen] = useState(
     rateLimitDelay !== undefined,
@@ -181,16 +172,24 @@ export function HermesFormFields({
     ? t(BASE_URL_ERROR_I18N_KEY[baseUrlErrorCode])
     : "";
 
-  // Stable list keys: a manual ref rather than UUID-in-state so adding/removing
-  // rows doesn't re-mount unrelated inputs (would drop focus mid-typing).
-  const modelKeysRef = useRef<string[]>([]);
-  while (modelKeysRef.current.length < models.length) {
-    modelKeysRef.current.push(crypto.randomUUID());
-  }
-  if (modelKeysRef.current.length > models.length) {
-    modelKeysRef.current.length = models.length;
-  }
-  const modelKeys = modelKeysRef.current;
+  const { fetchedModels, isFetchingModels, handleFetchModels } = useFetchModels({
+    baseUrl,
+    apiKey,
+  });
+
+  const createEmptyModel = useCallback(
+    (): HermesModel => ({ id: "", name: "", context_length: undefined }),
+    [],
+  );
+
+  const {
+    modelKeys,
+    expandedModels,
+    handleAddModel,
+    handleRemoveModel,
+    handleModelChange,
+    toggleModelAdvanced,
+  } = useModelListManager<HermesModel>(models, onModelsChange, createEmptyModel);
 
   // Group fetched models by vendor once — Radix DropdownMenuContent doesn't
   // lazy-mount, so computing this in JSX would re-run per model row per render.
@@ -209,67 +208,6 @@ export function HermesFormFields({
       ).sort(([a], [b]) => a.localeCompare(b)),
     [fetchedModels],
   );
-
-  const toggleModelAdvanced = (index: number) => {
-    setExpandedModels((prev) => ({ ...prev, [index]: !prev[index] }));
-  };
-
-  const handleAddModel = () => {
-    modelKeysRef.current.push(crypto.randomUUID());
-    onModelsChange([
-      ...models,
-      { id: "", name: "", context_length: undefined },
-    ]);
-  };
-
-  const handleFetchModels = useCallback(() => {
-    if (!baseUrl || !apiKey) {
-      showFetchModelsError(null, t, {
-        hasApiKey: !!apiKey,
-        hasBaseUrl: !!baseUrl,
-      });
-      return;
-    }
-    setIsFetchingModels(true);
-    fetchModelsForConfig(baseUrl, apiKey)
-      .then((fetched) => {
-        setFetchedModels(fetched);
-        if (fetched.length === 0) {
-          toast.info(t("providerForm.fetchModelsEmpty"));
-        } else {
-          toast.success(
-            t("providerForm.fetchModelsSuccess", { count: fetched.length }),
-          );
-        }
-      })
-      .catch((err) => {
-        console.warn("[ModelFetch] Failed:", err);
-        showFetchModelsError(err, t);
-      })
-      .finally(() => setIsFetchingModels(false));
-  }, [baseUrl, apiKey, t]);
-
-  const handleRemoveModel = (index: number) => {
-    modelKeysRef.current.splice(index, 1);
-    const next = [...models];
-    next.splice(index, 1);
-    onModelsChange(next);
-    setExpandedModels((prev) => {
-      const updated = { ...prev };
-      delete updated[index];
-      return updated;
-    });
-  };
-
-  const handleModelChange = (
-    index: number,
-    field: keyof HermesModel,
-    value: unknown,
-  ) => {
-    const next = [...models];
-    next[index] = { ...next[index], [field]: value };
-    onModelsChange(next);
-  };
 
   return (
     <>

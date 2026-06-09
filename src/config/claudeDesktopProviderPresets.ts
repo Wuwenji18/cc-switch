@@ -8,8 +8,7 @@
  *
  * 翻译来源：src/config/claudeProviderPresets.ts（排除 OAuth 与不兼容预设）
  */
-import { ProviderCategory } from "../types";
-import type { PresetTheme } from "./claudeProviderPresets";
+import type { BaseProviderPreset } from "./basePresetTypes";
 
 export type ClaudeDesktopApiFormat =
   | "anthropic"
@@ -24,26 +23,13 @@ export interface ClaudeDesktopRoutePreset {
   supports1m: boolean;
 }
 
-export interface ClaudeDesktopProviderPreset {
-  name: string;
-  nameKey?: string;
-  websiteUrl: string;
-  apiKeyUrl?: string;
-  category?: ProviderCategory;
-  isPartner?: boolean;
-  partnerPromotionKey?: string;
-
+export interface ClaudeDesktopProviderPreset extends BaseProviderPreset {
   baseUrl: string;
   apiKeyField?: "ANTHROPIC_AUTH_TOKEN" | "ANTHROPIC_API_KEY";
-
   mode: "direct" | "proxy";
   apiFormat?: ClaudeDesktopApiFormat;
   modelRoutes?: ClaudeDesktopRoutePreset[];
-
   endpointCandidates?: string[];
-  theme?: PresetTheme;
-  icon?: string;
-  iconColor?: string;
 }
 
 const passthroughRoutes = (supports1m = false): ClaudeDesktopRoutePreset[] => [
